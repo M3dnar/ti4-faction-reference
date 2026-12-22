@@ -243,14 +243,17 @@ function buildFactionSection(f) {
       { key: 'hero',       label: 'Hero' },
     ];
     roles.forEach(({ key, label }) => {
-      const l = f.leaders[key];
-      if (!l) return;
+      const v = f.leaders[key];
+      if (!v) return;
+      // some factions have more than one agent or hero (for example Nomad, Keleres)
+      (Array.isArray(v) ? v : [v]).forEach(l => {
       blocks.push(para([
         new TextRun({ text: label.toUpperCase() + ' — ', color: GOLD, size: PT(1.6), bold: true }),
         new TextRun({ text: l.name, color: WHITE, size: PT(1.8), bold: true }),
       ]));
       if (l.unlock) blocks.push(para(dim('Unlock: ' + l.unlock)));
       if (l.text)   blocks.push(para(muted(l.text)));
+      });
     });
     blocks.push(rule());
   }
@@ -258,12 +261,12 @@ function buildFactionSection(f) {
   // ── Cards ──
   if (f.promissory || f.breakthrough) {
     blocks.push(heading('Cards', 3));
-    if (f.promissory) {
+    [f.promissory].concat(f.promissoryExtra || []).filter(Boolean).forEach(pn => {
       blocks.push(para([
-        new TextRun({ text: '🤝 ' + f.promissory.name + ': ', color: GOLD, size: PT(1.8), bold: true }),
-        muted(f.promissory.text),
+        new TextRun({ text: '🤝 ' + pn.name + ': ', color: GOLD, size: PT(1.8), bold: true }),
+        muted(pn.text),
       ]));
-    }
+    });
     if (f.breakthrough) {
       blocks.push(para([
         new TextRun({ text: '💥 ' + f.breakthrough.name + ': ', color: GOLD, size: PT(1.8), bold: true }),

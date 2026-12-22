@@ -522,6 +522,7 @@ a:hover { text-decoration: underline; }
 .btn-header-dl:hover:not(:disabled) { background: var(--gold2); transform: translateY(-1px); }
 .btn-header-dl:disabled { opacity: .4; cursor: not-allowed; transform: none; }
 .header-dl-status { font-size: .75rem; color: var(--muted); white-space: nowrap; }
+.atext, .tability, .uability, .ltext, .ptext { white-space: pre-line; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
@@ -633,7 +634,7 @@ a:hover { text-decoration: underline; }
         </template>
         <template v-else>
           <h2 style="color:var(--muted)">{{ selected.length }} faction{{ selected.length === 1 ? '' : 's' }} selected</h2>
-          <p>Click <strong style="color:var(--gold)">↑ Preview Selected</strong> in the sidebar to display faction sheets.</p>
+          <p>Click <strong style="color:var(--gold)">↑ Load Selection</strong> in the sidebar to display faction sheets.</p>
         </template>
       </div>
 
@@ -750,55 +751,37 @@ a:hover { text-decoration: underline; }
 
             <hr class="section-divider"/>
 
-            <!-- Units: Flagship + Mech -->
+            <!-- Units: Flagship + Mech + other faction units -->
             <div class="sheet-section">
               <h3>Faction Units</h3>
               <div class="unit-cards">
-                <div class="unit-card" v-if="f.flagship">
-                  <div class="uname">⛵ {{ f.flagship.name }} <span style="color:var(--dim);font-weight:400;font-size:.78rem">— Flagship</span></div>
+                <div class="unit-card" v-for="u in factionUnits(f)" :key="u.role + u.name">
+                  <div class="uname">{{ u.icon }} {{ u.name }} <span style="color:var(--dim);font-weight:400;font-size:.78rem">— {{ u.role }}</span></div>
                   <div class="ustats">
-                    <span>Cost <strong>{{ f.flagship.cost }}</strong></span>
-                    <span>Combat <strong>{{ f.flagship.combat }}</strong></span>
-                    <span>Move <strong>{{ f.flagship.move }}</strong></span>
-                    <span>Cap <strong>{{ f.flagship.cap }}</strong></span>
-                    <span v-if="f.flagship.sustain" style="color:var(--gold)">Sustain Damage</span>
+                    <span>Cost <strong>{{ u.cost }}</strong></span>
+                    <span v-if="u.combat && u.combat !== '—'">Combat <strong>{{ u.combat }}</strong></span>
+                    <span v-if="u.move && u.move !== '—'">Move <strong>{{ u.move }}</strong></span>
+                    <span v-if="u.cap && u.cap !== '—'">Cap <strong>{{ u.cap }}</strong></span>
                   </div>
-                  <div class="uability">{{ f.flagship.ability }}</div>
-                </div>
-                <div class="unit-card" v-if="f.mech">
-                  <div class="uname">🤖 {{ f.mech.name }} <span style="color:var(--dim);font-weight:400;font-size:.78rem">— Mech</span></div>
-                  <div class="ustats">
-                    <span>Cost <strong>{{ f.mech.cost }}</strong></span>
-                    <span>Combat <strong>{{ f.mech.combat }}</strong></span>
-                    <span v-if="f.mech.sustain" style="color:var(--gold)">Sustain Damage</span>
+                  <div class="ustats" v-if="u.keywords && u.keywords.length">
+                    <span v-for="k in u.keywords" :key="k" style="color:var(--gold)">{{ k }}</span>
                   </div>
-                  <div class="uability">{{ f.mech.ability }}</div>
+                  <div class="uability" v-if="u.ability">{{ u.ability }}</div>
                 </div>
               </div>
             </div>
 
             <hr class="section-divider"/>
 
-            <!-- Leaders -->
+            <!-- Leaders (some factions have more than one agent or hero) -->
             <div class="sheet-section" v-if="f.leaders">
               <h3>Leaders</h3>
               <div class="leader-cards">
-                <div class="leader-card" v-if="f.leaders.agent">
-                  <div class="lrole">Agent</div>
-                  <div class="lname">{{ f.leaders.agent.name }}</div>
-                  <div class="ltext">{{ f.leaders.agent.text }}</div>
-                </div>
-                <div class="leader-card" v-if="f.leaders.commander">
-                  <div class="lrole">Commander</div>
-                  <div class="lname">{{ f.leaders.commander.name }}</div>
-                  <div class="lunlock" v-if="f.leaders.commander.unlock">Unlock: {{ f.leaders.commander.unlock }}</div>
-                  <div class="ltext">{{ f.leaders.commander.text }}</div>
-                </div>
-                <div class="leader-card" v-if="f.leaders.hero">
-                  <div class="lrole">Hero — {{ f.leaders.hero.ability }}</div>
-                  <div class="lname">{{ f.leaders.hero.name }}</div>
-                  <div class="lunlock" v-if="f.leaders.hero.unlock">Unlock: {{ f.leaders.hero.unlock }}</div>
-                  <div class="ltext">{{ f.leaders.hero.text }}</div>
+                <div class="leader-card" v-for="l in leaderList(f)" :key="l.role + l.name">
+                  <div class="lrole">{{ l.role }}<template v-if="l.ability"> — {{ l.ability }}</template></div>
+                  <div class="lname">{{ l.name }}</div>
+                  <div class="lunlock" v-if="l.unlock">Unlock: {{ l.unlock }}</div>
+                  <div class="ltext">{{ l.text }}</div>
                 </div>
               </div>
             </div>
@@ -809,13 +792,13 @@ a:hover { text-decoration: underline; }
               <div class="sheet-section">
                 <h3>Cards</h3>
                 <div style="display:flex;flex-direction:column;gap:.7rem">
-                  <div class="prom-box" v-if="f.promissory">
-                    <div class="pname">🤝 {{ f.promissory.name }}</div>
-                    <div class="ptext">{{ f.promissory.text }}</div>
+                  <div class="prom-box" v-for="pn in [f.promissory].concat(f.promissoryExtra || []).filter(Boolean)" :key="pn.name">
+                    <div class="pname">🤝 {{ pn.name }}</div>
+                    <div class="ptext">{{ pn.text }}</div>
                   </div>
                   <div class="prom-box" v-if="f.breakthrough">
-                    <div class="pname">💥 {{ f.breakthrough.name }}</div>
-                    <div class="psynergy" v-if="f.breakthrough.synergy">{{ f.breakthrough.synergy }}</div>
+                    <div class="pname">💥 {{ f.breakthrough.name }} <span style="color:var(--dim);font-weight:400;font-size:.78rem">— Breakthrough</span></div>
+                    <div class="psynergy" v-if="f.breakthrough.synergy">Synergy: {{ f.breakthrough.synergy }}</div>
                     <div class="ptext">{{ f.breakthrough.text }}</div>
                   </div>
                 </div>
@@ -908,7 +891,7 @@ a:hover { text-decoration: underline; }
   </div>
 
   <!-- Loading state -->
-  <div v-else style="display:flex;align-items:center;justify-content:center;min-height:60vh;flex-direction:column;gap:1rem">
+  <div v-if="loading" style="display:flex;align-items:center;justify-content:center;min-height:60vh;flex-direction:column;gap:1rem">
     <div class="spinner" style="width:40px;height:40px;border-width:4px"></div>
     <p style="color:var(--muted)">Loading faction data…</p>
   </div>
@@ -936,14 +919,14 @@ createApp({
     const randResults     = ref([]);
     const randError       = ref('');
     const randEnabledExps = ref(new Set([
-      'Base Game (TI4)', 'Prophecy of Kings', 'Codex Volume III: Decree',
+      'Base Game (TI4)', 'Prophecy of Kings', 'Codex Volume III: Vigil',
       "Thunder's Edge", 'Discordant Stars (Fan Expansion)'
     ]));
 
     const RAND_EXP_DEFS = [
       { key: 'Base Game (TI4)',                  label: 'Base Game (TI4)' },
       { key: 'Prophecy of Kings',                label: 'Prophecy of Kings' },
-      { key: 'Codex Volume III: Decree',         label: 'Codex Volume III: Decree' },
+      { key: 'Codex Volume III: Vigil',         label: 'Codex Volume III: Vigil' },
       { key: "Thunder's Edge",                   label: "Thunder's Edge" },
       { key: 'Discordant Stars (Fan Expansion)', label: 'Discordant Stars (Fan Expansion)' },
     ];
@@ -957,10 +940,9 @@ createApp({
 
     const randPoolSize = computed(() => {
       const pool = allFactions.value.filter(f => randEnabledExps.value.has(f.expansion));
-      const hasObs  = pool.some(f => f.id === 'obsidian');
-      const hasFirm = pool.some(f => f.id === 'firmament');
+      // The Obsidian cannot be chosen during setup (its Nocturne ability); The Firmament flips into it in play
       // Obsidian + Firmament are mutually exclusive, so together they count as 1 slot
-      return pool.length - (hasObs && hasFirm ? 1 : 0);
+      return pool.filter(f => f.id !== 'obsidian').length;
     });
 
     function toggleRandExp(key) {
@@ -972,12 +954,12 @@ createApp({
 
     function applyPreset(preset) {
       const sets = {
-        all:      new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Decree',"Thunder's Edge",'Discordant Stars (Fan Expansion)']),
+        all:      new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Vigil',"Thunder's Edge",'Discordant Stars (Fan Expansion)']),
         base:     new Set(['Base Game (TI4)']),
         basepok:  new Set(['Base Game (TI4)','Prophecy of Kings']),
-        nods:     new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Decree',"Thunder's Edge"]),
-        note:     new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Decree','Discordant Stars (Fan Expansion)']),
-        notenodc: new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Decree']),
+        nods:     new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Vigil',"Thunder's Edge"]),
+        note:     new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Vigil','Discordant Stars (Fan Expansion)']),
+        notenodc: new Set(['Base Game (TI4)','Prophecy of Kings','Codex Volume III: Vigil']),
       };
       randEnabledExps.value = sets[preset] || sets.all;
       randResults.value = [];
@@ -988,7 +970,8 @@ createApp({
       randResults.value = [];
       let pool = allFactions.value
         .filter(f => randEnabledExps.value.has(f.expansion))
-        .map(f => ({ ...f, weight: (f.id === 'obsidian' || f.id === 'firmament') ? 0.5 : 1.0 }));
+        .filter(f => f.id !== 'obsidian')
+        .map(f => ({ ...f, weight: 1.0 }));
 
       if (randPoolSize.value < randPlayers.value) {
         randError.value = `Not enough factions for ${randPlayers.value} players with current filters.`;
@@ -1035,7 +1018,7 @@ createApp({
     const EXPANSIONS_ORDER = [
       'Base Game (TI4)',
       'Prophecy of Kings',
-      'Codex Volume III: Decree',
+      'Codex Volume III: Vigil',
       "Thunder's Edge",
       'Discordant Stars (Fan Expansion)',
     ];
@@ -1094,6 +1077,23 @@ createApp({
       scrollToTop();
     }
 
+
+    function asList(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
+    function leaderList(f) {
+      const L = f.leaders || {};
+      const out = [];
+      [['agent','Agent'],['commander','Commander'],['hero','Hero']].forEach(([k, label]) => {
+        asList(L[k]).forEach(l => out.push({ ...l, role: label }));
+      });
+      return out;
+    }
+    function factionUnits(f) {
+      const out = [];
+      if (f.flagship) out.push({ ...f.flagship, role: 'Flagship', icon: '⛵' });
+      if (f.mech)     out.push({ ...f.mech, role: 'Mech', icon: '🤖' });
+      (f.otherUnits || []).forEach(u => out.push({ ...u, role: u.type, icon: '◆' }));
+      return out;
+    }
     function hasArt(id)    { return ART_IDS.has(id) && !artErrors[id]; }
     function hasSymbol(id) { return SYMBOL_IDS.has(id); }
     function artUrl(id)    { return `/art/artcrop_${id}.jpg`; }
@@ -1101,6 +1101,7 @@ createApp({
 
     function techClass(color) {
       if (!color) return 'tech-Unknown';
+      if (color.includes('Unit Upgrade')) return 'tech-Unknown';
       if (color.includes('Biotic') || color.includes('Green')) return 'tech-Biotic';
       if (color.includes('Propulsion') || color.includes('Blue')) return 'tech-Propulsion';
       if (color.includes('Cybernetic') || color.includes('Yellow')) return 'tech-Cybernetic';
@@ -1109,6 +1110,7 @@ createApp({
     }
     function techLabel(color) {
       if (!color) return '?';
+      if (color.includes('Unit Upgrade')) return 'UNIT';
       if (color.includes('Biotic') || color.includes('Green')) return 'BIO';
       if (color.includes('Propulsion') || color.includes('Blue')) return 'PROP';
       if (color.includes('Cybernetic') || color.includes('Yellow')) return 'CYB';
@@ -1135,7 +1137,7 @@ createApp({
         }
         function wp(text, styleId) {
           const sp = styleId ? `<w:pPr><w:pStyle w:val="${styleId}"/></w:pPr>` : '';
-          return `<w:p>${sp}<w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
+          return `<w:p>${sp}<w:r>${String(text ?? '').split('\n').map(t => `<w:t xml:space="preserve">${esc(t)}</w:t>`).join('<w:br/>')}</w:r></w:p>`;
         }
         function wbp(text) {
           return `<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
@@ -1202,53 +1204,43 @@ createApp({
             });
           }
 
-          if (f.flagship || f.mech) {
-            out.push(h2('Faction Units'));
-            if (f.flagship) {
-              const s = [
-                f.flagship.cost  != null ? `Cost: ${f.flagship.cost}`   : '',
-                f.flagship.combat         ? `Combat: ${f.flagship.combat}` : '',
-                f.flagship.move  != null ? `Move: ${f.flagship.move}`   : '',
-                f.flagship.cap   != null ? `Cap: ${f.flagship.cap}`     : '',
-                f.flagship.sustain        ? 'Sustain Damage'             : '',
-              ].filter(Boolean).join('  |  ');
-              out.push(wbp(`${f.flagship.name}  \u2014  Flagship`));
-              if (s) out.push(wp(s));
-              if (f.flagship.ability) out.push(wp(f.flagship.ability));
+          const units = factionUnits(f);
+            if (units.length) {
+              out.push(h2('Faction Units'));
+              units.forEach(u => {
+                const st = [
+                  u.cost   ? `Cost: ${u.cost}` : '',
+                  u.combat && u.combat !== '\u2014' ? `Combat: ${u.combat}` : '',
+                  u.move   && u.move   !== '\u2014' ? `Move: ${u.move}` : '',
+                  u.cap    && u.cap    !== '\u2014' ? `Cap: ${u.cap}` : '',
+                ].concat(u.keywords || []).filter(Boolean).join('  |  ');
+                out.push(wbp(`${u.name}  \u2014  ${u.role}`));
+                if (st) out.push(wp(st));
+                if (u.ability) out.push(wp(u.ability));
+              });
             }
-            if (f.mech) {
-              const s = [
-                f.mech.cost   != null ? `Cost: ${f.mech.cost}`     : '',
-                f.mech.combat          ? `Combat: ${f.mech.combat}` : '',
-                f.mech.sustain         ? 'Sustain Damage'           : '',
-              ].filter(Boolean).join('  |  ');
-              out.push(wbp(`${f.mech.name}  \u2014  Mech`));
-              if (s) out.push(wp(s));
-              if (f.mech.ability) out.push(wp(f.mech.ability));
+
+            if (f.leaders) {
+              out.push(h2('Leaders'));
+              leaderList(f).forEach(l => {
+                const heroType = l.ability ? `  \u2014  ${l.ability}` : '';
+                out.push(wbp(`${l.name}  (${l.role}${heroType})`));
+                if (l.unlock) out.push(wp(`Unlock: ${l.unlock}`));
+                if (l.text)   out.push(wp(l.text));
+              });
             }
-          }
 
-          if (f.leaders) {
-            out.push(h2('Leaders'));
-            ['agent','commander','hero'].forEach(role => {
-              const l = f.leaders[role];
-              if (!l) return;
-              const heroType = (role === 'hero' && l.ability) ? `  \u2014  ${l.ability}` : '';
-              out.push(wbp(`${l.name}  (${role.charAt(0).toUpperCase() + role.slice(1)}${heroType})`));
-              if (l.unlock) out.push(wp(`Unlock: ${l.unlock}`));
-              if (l.text)   out.push(wp(l.text));
-            });
-          }
-
-          if (f.promissory) {
-            out.push(h2('Promissory Note'));
-            out.push(wbp(f.promissory.name));
-            out.push(wp(f.promissory.text));
-          }
-          if (f.breakthrough) {
-            out.push(h2('Flagship Breakthrough'));
+            if (f.promissory) {
+              out.push(h2('Promissory Note'));
+              [f.promissory].concat(f.promissoryExtra || []).forEach(pn => {
+                out.push(wbp(pn.name));
+                out.push(wp(pn.text));
+              });
+            }
+            if (f.breakthrough) {
+            out.push(h2('Breakthrough'));
             out.push(wbp(f.breakthrough.name));
-            if (f.breakthrough.synergy) out.push(wp(f.breakthrough.synergy));
+            if (f.breakthrough.synergy) out.push(wp('Synergy: ' + f.breakthrough.synergy));
             out.push(wp(f.breakthrough.text));
           }
 
@@ -1308,6 +1300,7 @@ createApp({
       randEnabledExps, randExpansionList, randPoolSize,
       toggleRandExp, applyPreset, doRandomize,
       techClass, techLabel, scrollToTop, downloadDocx,
+        leaderList, factionUnits,
     };
   }
 }).mount('#vue-app');
